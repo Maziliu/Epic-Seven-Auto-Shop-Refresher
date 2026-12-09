@@ -1,7 +1,10 @@
+from datetime import datetime
+from time import monotonic
 from typing import Optional
-from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, pyqtSignal
 from ShopRefreshService import ShopRefreshService
 from CurrencyService import CurrencyService
+from RefreshSessionHistory import appendSession
 
 GOLD_COST_PER_COVENANT = 184000
 GOLD_COST_PER_MYSTIC = 280000
@@ -40,6 +43,9 @@ class ShopRefreshViewModel(QObject):
     statusChanged = pyqtSignal(str, str)
     progressChanged = pyqtSignal(int)
     runningStateChanged = pyqtSignal(bool)
+    historySaveFailed = pyqtSignal(str)
+    workerStatsReceived = pyqtSignal(dict)
+    workerFinished = pyqtSignal(str, object, float)
 
     def __init__(
         self,
@@ -48,8 +54,10 @@ class ShopRefreshViewModel(QObject):
     ):
         super().__init__()
         self.shopRefreshService = shopRefreshService
-        self.shopRefreshService.attachObserver(self.onShopRefresh)
-        self.shopRefreshService.setOnServiceCompletionCallback(self.onServiceCompletion)
+        self.workerStatsReceived.connect(self.onShopRefresh, Qt.ConnectionType.QueuedConnection)
+        self.workerFinished.connect(self.onServiceCompletion, Qt.ConnectionType.QueuedConnection)
+        self.shopRefreshService.attachObserver(self.workerStatsReceived.emit)
+        self.shopRefreshService.setOnServiceCompletionCallback(self.reportWorkerCompletion)
 
         self.currencyService = currencyService
 
@@ -57,6 +65,9 @@ class ShopRefreshViewModel(QObject):
         self.targetCycles: int = 0
         self.currentRefreshCount: int = 0
         self.isRunning: bool = False
+        self.sessionStart: Optional[tuple[datetime, float]] = None
+        self.sessionStop: Optional[tuple[datetime, float]] = None
+        self.sessionFriendshipLimit = 0
 
         self.expectedGold: int = 0
         self.expectedCovenants: int = 0
@@ -148,15 +159,22 @@ class ShopRefreshViewModel(QObject):
         self.setSkystones(maxSkystones)
 
     def startRefresh(self) -> None:
+        if self.isRunning:
+            return
+        startedAt = datetime.now().astimezone()
+        startedTick = monotonic()
         if self.isSkyStoneAmountEmpty():
             self.extractSkystones()
 
-        if not self.isValidSkystoneAmount() or self.isRunning:
+        if not self.isValidSkystoneAmount():
             return
 
         self.isRunning = True
+        self.sessionStart = (startedAt, startedTick)
+        self.sessionStop = None
         self.targetCycles = self.skystonesInput // SKYSTONES_PER_REFRESH
         self.currentRefreshCount = 0
+        self.sessionFriendshipLimit = self.getFriendshipLimit() or 0
 
         self.skystonesSpent = 0
         self.goldSpent = 0
@@ -172,28 +190,70 @@ class ShopRefreshViewModel(QObject):
             "running",
         )
 
-        self.shopRefreshService.start(self.skystonesInput, self.getFriendshipLimit() or 0)
+        try:
+            self.shopRefreshService.start(self.skystonesInput, self.sessionFriendshipLimit)
+        except RuntimeError:
+            self.reportWorkerCompletion("failed")
 
     def stopRefresh(self) -> None:
-        if not self.isRunning:
+        if not self.isRunning or self.sessionStop is not None:
             return
-        self.isRunning = False
+        self.sessionStop = (datetime.now().astimezone(), monotonic())
         self.shopRefreshService.stop()
-        self.runningStateChanged.emit(False)
-        self.statusChanged.emit(
-            f"Stopped at {self.currentRefreshCount:,} / {self.targetCycles:,} refreshes",
-            "stopped",
-        )
+        self.statusChanged.emit("Stopping refresh…", "stopping")
 
-    def onServiceCompletion(self) -> None:
-        if self.isRunning:
-            self.isRunning = False
-            self.runningStateChanged.emit(False)
+    def reportWorkerCompletion(self, status: str) -> None:
+        self.workerFinished.emit(status, datetime.now().astimezone(), monotonic())
+
+    def onServiceCompletion(
+        self, status: str, endedAt: datetime, endedTick: float
+    ) -> None:
+        if self.sessionStart is None:
+            return
+
+        startedAt, startedTick = self.sessionStart
+        if self.sessionStop is not None and self.sessionStop[1] <= endedTick:
+            endedAt, endedTick = self.sessionStop
+            status = "stopped"
+
+        self.sessionStart = None
+        self.sessionStop = None
+        saveError = None
+        try:
+            appendSession({
+                "started_at": startedAt.isoformat(timespec="milliseconds"),
+                "ended_at": endedAt.isoformat(timespec="milliseconds"),
+                "duration_seconds": round(endedTick - startedTick, 3),
+                "status": status,
+                "refreshes": self.currentRefreshCount,
+                "skystones_spent": self.skystonesSpent,
+                "gold_spent": self.goldSpent,
+                "covenant_purchases": self.covenantsPurchased,
+                "mystic_purchases": self.mysticsPurchased,
+                "friendship_purchases": self.friendshipsPurchased,
+                "expected_refreshes": self.skystonesSpent // SKYSTONES_PER_REFRESH,
+                "expected_skystones": self.skystonesSpent,
+                "expected_gold": convertToGoldCost(self.skystonesSpent, self.sessionFriendshipLimit),
+                "expected_covenant_purchases": convertToExpectedCovenants(self.skystonesSpent),
+                "expected_mystic_purchases": convertToExpectedMystics(self.skystonesSpent),
+                "expected_friendship_purchases": min(
+                    convertToExpectedFriendships(self.skystonesSpent),
+                    self.sessionFriendshipLimit,
+                ),
+            })
+        except OSError as error:
+            saveError = str(error)
+
+        self.isRunning = False
+        self.runningStateChanged.emit(False)
+        if status == "completed":
             self.progressChanged.emit(100)
-            self.statusChanged.emit(
-                f"Completed {self.currentRefreshCount:,} refreshes! ({self.currentRefreshCount * SKYSTONES_PER_REFRESH:,} SS spent)",
-                "completed",
-            )
+        self.statusChanged.emit(
+            f"{status.capitalize()} at {self.currentRefreshCount:,} / {self.targetCycles:,} refreshes",
+            status,
+        )
+        if saveError is not None:
+            self.historySaveFailed.emit(saveError)
 
     def onShopRefresh(self, data: dict) -> None:
         covenants = data.get("Covenant", 0)

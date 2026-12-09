@@ -1,6 +1,7 @@
 import sys
 import os
 import time
+from threading import Event
 from typing import Callable, Optional, Tuple
 import numpy as np
 import random
@@ -48,6 +49,7 @@ class E7X11ShopRefresh:
         self.inventory: Inventory = Inventory()
         self.refreshCount: int = 0
         self.loopActive: bool = False
+        self.stopRequested = Event()
         self.observerCallbacks: list[Callable[[dict], None]] = []
         self.onCompletionCallbacks: list[Callable[[], None]] = []
 
@@ -70,7 +72,7 @@ class E7X11ShopRefresh:
             callback()
 
     def stop(self) -> None:
-        self.loopActive = False
+        self.stopRequested.set()
 
     def clickConfirmBuyItem(self) -> None:
         geometry: WindowGeometry = getWindowGeometry(self.windowId)
@@ -104,6 +106,8 @@ class E7X11ShopRefresh:
         searchRegion = screenshot[startY:, :] if startY > 0 else screenshot
 
         for key in self.inventory.getKeys():
+            if self.stopRequested.is_set():
+                return
             if (
                 key == "Friendship"
                 and self.friendshipLimit is not None
@@ -120,6 +124,8 @@ class E7X11ShopRefresh:
             if itemPosition is None:
                 continue
 
+            if self.stopRequested.is_set():
+                return
             adjustedPosition = (itemPosition[0], itemPosition[1] + startY)
             self.buyItem(key, adjustedPosition)
             delay()
@@ -144,6 +150,8 @@ class E7X11ShopRefresh:
     def performRefreshCycle(self) -> None:
         screenshotTop = takeScreenshot(self.windowId)
         self.searchBuyItems(screenshotTop)
+        if self.stopRequested.is_set():
+            return
 
         self.scrollShop()
         delay()
@@ -152,20 +160,19 @@ class E7X11ShopRefresh:
         self.searchBuyItems(screenshotBottom, startYRatio=BOTTOM_ITEM_SEARCH_START_Y_RATIO)
 
         delay()
-        self.refreshShop()
+        if not self.stopRequested.is_set():
+            self.refreshShop()
 
     def start(self, skystones) -> None:
         self.loopActive = True
         cycles: int = skystones // SKYSTONES_PER_REFRESH
 
-        while self.loopActive and cycles is not None and cycles > 0:
+        while not self.stopRequested.is_set() and self.refreshCount < cycles:
             self.performRefreshCycle()
 
-            if self.refreshCount >= cycles:
-                self.loopActive = False
-                break
-
-            delay(1.5)
+            if self.refreshCount < cycles:
+                self.stopRequested.wait(1.5 + random.randint(0, 100) / 1000)
+        self.loopActive = False
         self.notifyCompletion()
 
 

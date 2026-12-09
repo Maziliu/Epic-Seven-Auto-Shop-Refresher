@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QFrame,
+    QMessageBox,
     QSpinBox,
 )
 from PyQt6.QtCore import Qt
@@ -211,6 +212,10 @@ class ShopRefreshView(QWidget):
     def connectViewModel(self) -> None:
         self.viewModel.statsUpdated.connect(self.updateStatsDisplay)
         self.viewModel.runningStateChanged.connect(self.setRunningState)
+        self.viewModel.historySaveFailed.connect(self.showHistorySaveError)
+
+    def showHistorySaveError(self, error: str) -> None:
+        QMessageBox.warning(self, "Session History", f"Could not save the refresh session.\n{error}")
 
     def onInputTextChanged(self, text: str) -> None:
         val = int(text) if text.strip().isdigit() else 0
