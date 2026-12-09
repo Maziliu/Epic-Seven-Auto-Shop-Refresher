@@ -14,6 +14,7 @@ COLOR_SKYSTONES = "rgba(56, 189, 248, 0.9)"
 COLOR_GOLD = "rgba(251, 191, 36, 0.9)"
 COLOR_COVENANTS = "rgba(96, 165, 250, 0.9)"
 COLOR_MYSTICS = "rgba(251, 146, 60, 0.9)"
+COLOR_FRIENDSHIP = "#A3E635"
 COLOR_SUCCESS = "rgba(52, 211, 153, 0.9)"
 COLOR_DANGER = "rgba(248, 113, 113, 0.9)"
 COLOR_MUTED = "rgba(161, 161, 170, 0.9)"
@@ -68,6 +69,30 @@ def get_app_stylesheet() -> str:
         background: transparent;
         font-size: 13px;
         color: rgba(161, 161, 170, 0.9);
+    }
+
+    QPushButton#friendshipLimitToggle {
+        background: transparent;
+        border: none;
+        padding: 0;
+        text-align: left;
+        font-size: 13px;
+        color: rgba(161, 161, 170, 0.9);
+    }
+
+    QSpinBox#friendshipLimitInput {
+        background: #18181b;
+        border-radius: 4px;
+        border: none;
+        padding: 0;
+    }
+
+    QSpinBox#friendshipLimitInput:focus {
+        background: #27272a;
+    }
+
+    QSpinBox#friendshipLimitInput:disabled {
+        background: transparent;
     }
 
     QLabel#statValueLabel {

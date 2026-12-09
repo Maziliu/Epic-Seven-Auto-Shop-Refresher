@@ -25,7 +25,7 @@ class MainWindow(QMainWindow):
         self.view = ShopRefreshView(self.viewModel, self)
         self.setCentralWidget(self.view)
 
-        self.setFixedSize(540, 470)
+        self.setFixedSize(540, 510)
         self.centerOnScreen()
 
     def centerOnScreen(self) -> None:

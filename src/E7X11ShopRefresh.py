@@ -29,6 +29,7 @@ BUY_BUTTON_Y_OFFSET_RATIO: float = 0.025
 REFRESH_BUTTON_X_RATIO: float = 0.1625
 REFRESH_BUTTON_Y_RATIO: float = 0.9148
 BOTTOM_ITEM_SEARCH_START_Y_RATIO: float = 0.60
+SHOP_TEMPLATE_REFERENCE_HEIGHT = 1044
 
 DEFAULT_ACTION_DELAY: float = 1
 
@@ -41,8 +42,9 @@ def delay(customDelayInSeconds: Optional[float] = None) -> None:
         time.sleep(DEFAULT_ACTION_DELAY + random.randint(0, 100) / 1000)
 
 class E7X11ShopRefresh:
-    def __init__(self, windowId: int):
+    def __init__(self, windowId: int, friendshipLimit: Optional[int] = None):
         self.windowId: int = windowId
+        self.friendshipLimit = friendshipLimit
         self.inventory: Inventory = Inventory()
         self.refreshCount: int = 0
         self.loopActive: bool = False
@@ -97,16 +99,24 @@ class E7X11ShopRefresh:
 
     def searchBuyItems(self, screenshot: np.ndarray, startYRatio: float = 0.0) -> None:
         height = screenshot.shape[0]
+        templateScale = height / SHOP_TEMPLATE_REFERENCE_HEIGHT
         startY = int(round(height * startYRatio))
         searchRegion = screenshot[startY:, :] if startY > 0 else screenshot
 
         for key in self.inventory.getKeys():
+            if (
+                key == "Friendship"
+                and self.friendshipLimit is not None
+                and self.inventory.getItemCount(key) >= self.friendshipLimit
+            ):
+                continue
             imagePath = os.path.join(ASSETS_DIRECTORY, f"{key.lower()}.png")
             if not os.path.exists(imagePath):
                 raise FileNotFoundError()
 
-            itemPosition = findClickPosition(searchRegion, imagePath)
-            # print(f"Checking {key}, Position: {itemPosition}")
+            itemPosition = findClickPosition(
+                searchRegion, imagePath, templateScale=templateScale
+            )
             if itemPosition is None:
                 continue
 

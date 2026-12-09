@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QFrame,
+    QSpinBox,
 )
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIntValidator, QPixmap
@@ -15,6 +16,7 @@ from Style import (
     COLOR_GOLD,
     COLOR_COVENANTS,
     COLOR_MYSTICS,
+    COLOR_FRIENDSHIP,
     COLOR_SUCCESS,
     COLOR_DANGER,
     COLOR_MUTED,
@@ -109,6 +111,36 @@ class ShopRefreshView(QWidget):
         self.expGoldLabel = self.createStatItem(leftLayout, "Gold", COLOR_GOLD)
         self.expCovLabel = self.createStatItem(leftLayout, "Covenants", COLOR_COVENANTS)
         self.expMysLabel = self.createStatItem(leftLayout, "Mystics", COLOR_MYSTICS)
+        friendshipRow = QHBoxLayout()
+        friendshipRow.setContentsMargins(0, 2, 0, 2)
+        friendshipRow.setSpacing(8)
+
+        self.friendshipLimitToggle = QPushButton("Friendship", leftCard)
+        self.friendshipLimitToggle.setObjectName("friendshipLimitToggle")
+        self.friendshipLimitToggle.setCheckable(True)
+        self.friendshipLimitToggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.friendshipLimitToggle.setAccessibleName("Limit Friendship Points")
+        self.friendshipLimitToggle.setToolTip("Limit Friendship Points purchases per run")
+        self.friendshipLimitToggle.toggled.connect(self.viewModel.setFriendshipLimitEnabled)
+        friendshipRow.addWidget(self.friendshipLimitToggle)
+        friendshipRow.addStretch()
+
+        self.friendshipLimitInput = QSpinBox(leftCard)
+        self.friendshipLimitInput.setObjectName("friendshipLimitInput")
+        self.friendshipLimitInput.setRange(0, 333333)
+        self.friendshipLimitInput.setGroupSeparatorShown(True)
+        self.friendshipLimitInput.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.friendshipLimitInput.lineEdit().setTextMargins(0, 0, -4, 0)
+        self.friendshipLimitInput.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.friendshipLimitInput.setKeyboardTracking(False)
+        self.friendshipLimitInput.setAccessibleName("Friendship Points purchase limit")
+        self.friendshipLimitInput.setStyleSheet(
+            f"QSpinBox {{ color: {COLOR_FRIENDSHIP}; font-size: 16px; font-weight: bold; }}"
+            f"QSpinBox[inactive=\"true\"] {{ color: {COLOR_MUTED}; }}"
+        )
+        self.friendshipLimitInput.valueChanged.connect(self.viewModel.setFriendshipLimit)
+        friendshipRow.addWidget(self.friendshipLimitInput)
+        leftLayout.addLayout(friendshipRow)
 
         statsContainer.addWidget(leftCard, 1)
 
@@ -126,6 +158,9 @@ class ShopRefreshView(QWidget):
         self.liveGoldLabel = self.createStatItem(rightLayout, "Gold", COLOR_GOLD)
         self.liveCovLabel = self.createStatItem(rightLayout, "Covenants", COLOR_COVENANTS)
         self.liveMysLabel = self.createStatItem(rightLayout, "Mystics", COLOR_MYSTICS)
+        self.liveFriendshipLabel = self.createStatItem(
+            rightLayout, "Friendship", COLOR_FRIENDSHIP
+        )
 
         statsContainer.addWidget(rightCard, 1)
         mainLayout.addLayout(statsContainer)
@@ -191,6 +226,24 @@ class ShopRefreshView(QWidget):
 
         self.summaryBadge.setText(self.viewModel.getPlannedRefreshesText())
 
+        friendshipLimit = self.viewModel.getFriendshipLimit()
+        labelFont = self.friendshipLimitToggle.font()
+        labelFont.setStrikeOut(friendshipLimit is None)
+        self.friendshipLimitToggle.setFont(labelFont)
+        inactive = friendshipLimit is None
+        if self.friendshipLimitInput.property("inactive") != inactive:
+            self.friendshipLimitInput.setProperty("inactive", inactive)
+            self.friendshipLimitInput.style().unpolish(self.friendshipLimitInput)
+            self.friendshipLimitInput.style().polish(self.friendshipLimitInput)
+        self.friendshipLimitInput.setEnabled(
+            friendshipLimit is not None and not self.viewModel.isRunning
+        )
+        self.friendshipLimitInput.blockSignals(True)
+        self.friendshipLimitInput.setValue(
+            self.viewModel.expectedFriendships if friendshipLimit is None else friendshipLimit
+        )
+        self.friendshipLimitInput.blockSignals(False)
+
         self.expRefreshesLabel.setText(f"{self.viewModel.skystonesInput:,}")
         self.expGoldLabel.setText(f"{self.viewModel.expectedGold:,}")
         self.expCovLabel.setText(f"{self.viewModel.expectedCovenants:,}")
@@ -200,8 +253,13 @@ class ShopRefreshView(QWidget):
         self.liveGoldLabel.setText(f"{self.viewModel.goldSpent:,}")
         self.liveCovLabel.setText(f"{self.viewModel.covenantsPurchased:,}")
         self.liveMysLabel.setText(f"{self.viewModel.mysticsPurchased:,}")
+        self.liveFriendshipLabel.setText(f"{self.viewModel.friendshipsPurchased:,}")
 
     def setRunningState(self, isRunning: bool) -> None:
         self.skystoneInput.setEnabled(not isRunning)
+        self.friendshipLimitToggle.setEnabled(not isRunning)
+        self.friendshipLimitInput.setEnabled(
+            not isRunning and self.viewModel.friendshipLimitEnabled
+        )
         self.startBtn.setEnabled(not isRunning)
         self.stopBtn.setEnabled(isRunning)
