@@ -66,8 +66,17 @@ def findClickPosition(
     screenshot: np.ndarray,
     referenceImagePath: str,
     matchThreshold: float = DEFAULT_MATCH_THRESHOLD,
+    *,
+    templateScale: float = 1.0,
 ) -> Optional[Tuple[int, int]]:
     referenceImage = loadTemplateImage(referenceImagePath)
+    if templateScale != 1.0:
+        height, width = referenceImage.shape[:2]
+        referenceImage = cv2.resize(
+            referenceImage,
+            (max(1, round(width * templateScale)), max(1, round(height * templateScale))),
+            interpolation=cv2.INTER_AREA if templateScale < 1.0 else cv2.INTER_LINEAR,
+        )
 
     if (
         screenshot.shape[0] < referenceImage.shape[0]

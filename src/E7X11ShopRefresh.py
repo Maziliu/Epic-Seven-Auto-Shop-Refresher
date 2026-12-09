@@ -29,6 +29,7 @@ BUY_BUTTON_Y_OFFSET_RATIO: float = 0.025
 REFRESH_BUTTON_X_RATIO: float = 0.1625
 REFRESH_BUTTON_Y_RATIO: float = 0.9148
 BOTTOM_ITEM_SEARCH_START_Y_RATIO: float = 0.60
+SHOP_TEMPLATE_REFERENCE_HEIGHT = 1044
 
 DEFAULT_ACTION_DELAY: float = 1
 
@@ -98,6 +99,7 @@ class E7X11ShopRefresh:
 
     def searchBuyItems(self, screenshot: np.ndarray, startYRatio: float = 0.0) -> None:
         height = screenshot.shape[0]
+        templateScale = height / SHOP_TEMPLATE_REFERENCE_HEIGHT
         startY = int(round(height * startYRatio))
         searchRegion = screenshot[startY:, :] if startY > 0 else screenshot
 
@@ -112,8 +114,9 @@ class E7X11ShopRefresh:
             if not os.path.exists(imagePath):
                 raise FileNotFoundError()
 
-            itemPosition = findClickPosition(searchRegion, imagePath)
-            # print(f"Checking {key}, Position: {itemPosition}")
+            itemPosition = findClickPosition(
+                searchRegion, imagePath, templateScale=templateScale
+            )
             if itemPosition is None:
                 continue
 
