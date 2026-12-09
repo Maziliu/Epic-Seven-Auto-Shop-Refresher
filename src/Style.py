@@ -71,6 +71,30 @@ def get_app_stylesheet() -> str:
         color: rgba(161, 161, 170, 0.9);
     }
 
+    QPushButton#friendshipLimitToggle {
+        background: transparent;
+        border: none;
+        padding: 0;
+        text-align: left;
+        font-size: 13px;
+        color: rgba(161, 161, 170, 0.9);
+    }
+
+    QSpinBox#friendshipLimitInput {
+        background: #18181b;
+        border-radius: 4px;
+        border: none;
+        padding: 0;
+    }
+
+    QSpinBox#friendshipLimitInput:focus {
+        background: #27272a;
+    }
+
+    QSpinBox#friendshipLimitInput:disabled {
+        background: transparent;
+    }
+
     QLabel#statValueLabel {
         background: transparent;
         font-size: 16px;

@@ -17,8 +17,10 @@ class ShopRefreshService:
         if self.onServiceCompletionCallback:
             self.onServiceCompletionCallback()
 
-    def start(self, skystoneAmount: int) -> None:
-        self.e7ShopRefresh = E7X11ShopRefresh(windowId=self.windowId)
+    def start(self, skystoneAmount: int, friendshipLimit: Optional[int] = None) -> None:
+        self.e7ShopRefresh = E7X11ShopRefresh(
+            windowId=self.windowId, friendshipLimit=friendshipLimit
+        )
         self.e7ShopRefresh.attachObserver(self.onShopRefresh)
         self.e7ShopRefresh.attachOnComplete(self.onServiceCompletion)
         shopRefreshProcess = threading.Thread(

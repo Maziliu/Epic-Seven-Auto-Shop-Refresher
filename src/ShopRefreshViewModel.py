@@ -12,11 +12,14 @@ EXPECTED_FRIENDSHIP_YIELD_PER_SKYSTONE = 0.087694452
 SKYSTONES_PER_REFRESH = 3
 
 
-def convertToGoldCost(skystoneAmount: int) -> int:
+def convertToGoldCost(skystoneAmount: int, friendshipLimit: Optional[int] = None) -> int:
+    expectedFriendships = convertToExpectedFriendships(skystoneAmount)
+    if friendshipLimit is not None:
+        expectedFriendships = min(expectedFriendships, friendshipLimit)
     return (
         convertToExpectedCovenants(skystoneAmount) * GOLD_COST_PER_COVENANT
         + convertToExpectedMystics(skystoneAmount) * GOLD_COST_PER_MYSTIC
-        + convertToExpectedFriendships(skystoneAmount) * GOLD_COST_PER_FRIENDSHIP
+        + expectedFriendships * GOLD_COST_PER_FRIENDSHIP
     )
 
 
@@ -59,6 +62,8 @@ class ShopRefreshViewModel(QObject):
         self.expectedCovenants: int = 0
         self.expectedMystics: int = 0
         self.expectedFriendships: int = 0
+        self.friendshipLimitEnabled: bool = False
+        self.customFriendshipLimit: Optional[int] = None
 
         self.skystonesSpent: int = 0
         self.goldSpent: int = 0
@@ -69,11 +74,30 @@ class ShopRefreshViewModel(QObject):
     def setSkystones(self, amount: int) -> None:
         self.skystonesInput = max(0, amount)
         self.targetCycles = self.skystonesInput // SKYSTONES_PER_REFRESH
-        self.expectedGold = convertToGoldCost(self.skystonesInput)
+        friendshipLimit = self.getFriendshipLimit()
+        self.expectedGold = convertToGoldCost(self.skystonesInput, friendshipLimit or 0)
         self.expectedCovenants = convertToExpectedCovenants(self.skystonesInput)
         self.expectedMystics = convertToExpectedMystics(self.skystonesInput)
         self.expectedFriendships = convertToExpectedFriendships(self.skystonesInput)
+        if friendshipLimit is not None:
+            self.expectedFriendships = min(self.expectedFriendships, friendshipLimit)
         self.statsUpdated.emit()
+
+    def getFriendshipLimit(self) -> Optional[int]:
+        if not self.friendshipLimitEnabled:
+            return None
+        if self.customFriendshipLimit is not None:
+            return self.customFriendshipLimit
+        return convertToExpectedFriendships(self.skystonesInput)
+
+    def setFriendshipLimitEnabled(self, enabled: bool) -> None:
+        self.friendshipLimitEnabled = enabled
+        self.customFriendshipLimit = None
+        self.setSkystones(self.skystonesInput)
+
+    def setFriendshipLimit(self, limit: int) -> None:
+        self.customFriendshipLimit = limit
+        self.setSkystones(self.skystonesInput)
 
     def addSkystones(self, amount: int) -> None:
         self.setSkystones(self.skystonesInput + amount)
@@ -100,17 +124,26 @@ class ShopRefreshViewModel(QObject):
         if not result:
             return
         gold, skystones = result
-        if convertToGoldCost(skystones) <= gold:
+        friendshipLimit = self.customFriendshipLimit if self.friendshipLimitEnabled else 0
+        if convertToGoldCost(skystones, friendshipLimit) <= gold:
             maxSkystones = skystones
         else:
-            goldCostPerSkyStone = (
+            otherGoldCostPerSkystone = (
                 EXPECTED_COVENANT_YIELD_PER_SKYSTONE * GOLD_COST_PER_COVENANT
                 + EXPECTED_MYSTIC_YIELD_PER_SKYSTONE * GOLD_COST_PER_MYSTIC
-                + EXPECTED_FRIENDSHIP_YIELD_PER_SKYSTONE * GOLD_COST_PER_FRIENDSHIP
             )
-            maxSkystones = int(gold / goldCostPerSkyStone)
+            goldCostPerSkystone = otherGoldCostPerSkystone + (
+                EXPECTED_FRIENDSHIP_YIELD_PER_SKYSTONE * GOLD_COST_PER_FRIENDSHIP
+            )
+            maxSkystones = int(gold / goldCostPerSkystone)
+            if friendshipLimit is not None:
+                remainingGold = gold - friendshipLimit * GOLD_COST_PER_FRIENDSHIP
+                maxSkystones = min(
+                    skystones,
+                    max(maxSkystones, int(remainingGold / otherGoldCostPerSkystone)),
+                )
 
-            while convertToGoldCost(maxSkystones) > gold:
+            while convertToGoldCost(maxSkystones, friendshipLimit) > gold:
                 maxSkystones -= SKYSTONES_PER_REFRESH
         self.setSkystones(maxSkystones)
 
@@ -139,7 +172,7 @@ class ShopRefreshViewModel(QObject):
             "running",
         )
 
-        self.shopRefreshService.start(self.skystonesInput)
+        self.shopRefreshService.start(self.skystonesInput, self.getFriendshipLimit() or 0)
 
     def stopRefresh(self) -> None:
         if not self.isRunning:

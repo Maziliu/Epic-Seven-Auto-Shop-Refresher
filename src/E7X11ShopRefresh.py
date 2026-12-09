@@ -41,8 +41,9 @@ def delay(customDelayInSeconds: Optional[float] = None) -> None:
         time.sleep(DEFAULT_ACTION_DELAY + random.randint(0, 100) / 1000)
 
 class E7X11ShopRefresh:
-    def __init__(self, windowId: int):
+    def __init__(self, windowId: int, friendshipLimit: Optional[int] = None):
         self.windowId: int = windowId
+        self.friendshipLimit = friendshipLimit
         self.inventory: Inventory = Inventory()
         self.refreshCount: int = 0
         self.loopActive: bool = False
@@ -101,6 +102,12 @@ class E7X11ShopRefresh:
         searchRegion = screenshot[startY:, :] if startY > 0 else screenshot
 
         for key in self.inventory.getKeys():
+            if (
+                key == "Friendship"
+                and self.friendshipLimit is not None
+                and self.inventory.getItemCount(key) >= self.friendshipLimit
+            ):
+                continue
             imagePath = os.path.join(ASSETS_DIRECTORY, f"{key.lower()}.png")
             if not os.path.exists(imagePath):
                 raise FileNotFoundError()
