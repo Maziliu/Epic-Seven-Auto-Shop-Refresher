@@ -5,8 +5,10 @@ from CurrencyService import CurrencyService
 
 GOLD_COST_PER_COVENANT = 184000
 GOLD_COST_PER_MYSTIC = 280000
+GOLD_COST_PER_FRIENDSHIP = 18000
 EXPECTED_COVENANT_YIELD_PER_SKYSTONE = 0.013207018
 EXPECTED_MYSTIC_YIELD_PER_SKYSTONE = 0.003401292
+EXPECTED_FRIENDSHIP_YIELD_PER_SKYSTONE = 0.087694452
 SKYSTONES_PER_REFRESH = 3
 
 
@@ -14,6 +16,7 @@ def convertToGoldCost(skystoneAmount: int) -> int:
     return (
         convertToExpectedCovenants(skystoneAmount) * GOLD_COST_PER_COVENANT
         + convertToExpectedMystics(skystoneAmount) * GOLD_COST_PER_MYSTIC
+        + convertToExpectedFriendships(skystoneAmount) * GOLD_COST_PER_FRIENDSHIP
     )
 
 
@@ -23,6 +26,10 @@ def convertToExpectedCovenants(skystoneAmount: int) -> int:
 
 def convertToExpectedMystics(skystoneAmount: int) -> int:
     return int(round(skystoneAmount * EXPECTED_MYSTIC_YIELD_PER_SKYSTONE))
+
+
+def convertToExpectedFriendships(skystonesAmount: int) -> int:
+    return int(round(skystonesAmount * EXPECTED_FRIENDSHIP_YIELD_PER_SKYSTONE))
 
 
 class ShopRefreshViewModel(QObject):
@@ -51,11 +58,13 @@ class ShopRefreshViewModel(QObject):
         self.expectedGold: int = 0
         self.expectedCovenants: int = 0
         self.expectedMystics: int = 0
+        self.expectedFriendships: int = 0
 
         self.skystonesSpent: int = 0
         self.goldSpent: int = 0
         self.covenantsPurchased: int = 0
         self.mysticsPurchased: int = 0
+        self.friendshipsPurchased: int = 0
 
     def setSkystones(self, amount: int) -> None:
         self.skystonesInput = max(0, amount)
@@ -63,6 +72,7 @@ class ShopRefreshViewModel(QObject):
         self.expectedGold = convertToGoldCost(self.skystonesInput)
         self.expectedCovenants = convertToExpectedCovenants(self.skystonesInput)
         self.expectedMystics = convertToExpectedMystics(self.skystonesInput)
+        self.expectedFriendships = convertToExpectedFriendships(self.skystonesInput)
         self.statsUpdated.emit()
 
     def addSkystones(self, amount: int) -> None:
@@ -96,6 +106,7 @@ class ShopRefreshViewModel(QObject):
             goldCostPerSkyStone = (
                 EXPECTED_COVENANT_YIELD_PER_SKYSTONE * GOLD_COST_PER_COVENANT
                 + EXPECTED_MYSTIC_YIELD_PER_SKYSTONE * GOLD_COST_PER_MYSTIC
+                + EXPECTED_FRIENDSHIP_YIELD_PER_SKYSTONE * GOLD_COST_PER_FRIENDSHIP
             )
             maxSkystones = int(gold / goldCostPerSkyStone)
 
@@ -118,6 +129,7 @@ class ShopRefreshViewModel(QObject):
         self.goldSpent = 0
         self.covenantsPurchased = 0
         self.mysticsPurchased = 0
+        self.friendshipsPurchased = 0
 
         self.statsUpdated.emit()
         self.progressChanged.emit(0)
@@ -153,12 +165,18 @@ class ShopRefreshViewModel(QObject):
     def onShopRefresh(self, data: dict) -> None:
         covenants = data.get("Covenant", 0)
         mystics = data.get("Mystic", 0)
+        friendships = data.get("Friendship", 0)
         refreshCount = data.get("Refresh Count", 0)
         self.currentRefreshCount = refreshCount
 
         self.covenantsPurchased = covenants
         self.mysticsPurchased = mystics
-        self.goldSpent = covenants * GOLD_COST_PER_COVENANT + mystics * GOLD_COST_PER_MYSTIC
+        self.friendshipsPurchased = friendships
+        self.goldSpent = (
+            covenants * GOLD_COST_PER_COVENANT
+            + mystics * GOLD_COST_PER_MYSTIC
+            + friendships * GOLD_COST_PER_FRIENDSHIP
+        )
         self.skystonesSpent = refreshCount * SKYSTONES_PER_REFRESH
 
         if self.targetCycles > 0:

@@ -15,6 +15,7 @@ from Style import (
     COLOR_GOLD,
     COLOR_COVENANTS,
     COLOR_MYSTICS,
+    COLOR_FRIENDSHIP,
     COLOR_SUCCESS,
     COLOR_DANGER,
     COLOR_MUTED,
@@ -109,6 +110,9 @@ class ShopRefreshView(QWidget):
         self.expGoldLabel = self.createStatItem(leftLayout, "Gold", COLOR_GOLD)
         self.expCovLabel = self.createStatItem(leftLayout, "Covenants", COLOR_COVENANTS)
         self.expMysLabel = self.createStatItem(leftLayout, "Mystics", COLOR_MYSTICS)
+        self.expFriendshipLabel = self.createStatItem(
+            leftLayout, "Friendship Points", COLOR_FRIENDSHIP
+        )
 
         statsContainer.addWidget(leftCard, 1)
 
@@ -126,6 +130,9 @@ class ShopRefreshView(QWidget):
         self.liveGoldLabel = self.createStatItem(rightLayout, "Gold", COLOR_GOLD)
         self.liveCovLabel = self.createStatItem(rightLayout, "Covenants", COLOR_COVENANTS)
         self.liveMysLabel = self.createStatItem(rightLayout, "Mystics", COLOR_MYSTICS)
+        self.liveFriendshipLabel = self.createStatItem(
+            rightLayout, "Friendship Points", COLOR_FRIENDSHIP
+        )
 
         statsContainer.addWidget(rightCard, 1)
         mainLayout.addLayout(statsContainer)
@@ -195,11 +202,13 @@ class ShopRefreshView(QWidget):
         self.expGoldLabel.setText(f"{self.viewModel.expectedGold:,}")
         self.expCovLabel.setText(f"{self.viewModel.expectedCovenants:,}")
         self.expMysLabel.setText(f"{self.viewModel.expectedMystics:,}")
+        self.expFriendshipLabel.setText(f"{self.viewModel.expectedFriendships:,}")
 
         self.liveRefreshesLabel.setText(f"{self.viewModel.skystonesSpent:,}")
         self.liveGoldLabel.setText(f"{self.viewModel.goldSpent:,}")
         self.liveCovLabel.setText(f"{self.viewModel.covenantsPurchased:,}")
         self.liveMysLabel.setText(f"{self.viewModel.mysticsPurchased:,}")
+        self.liveFriendshipLabel.setText(f"{self.viewModel.friendshipsPurchased:,}")
 
     def setRunningState(self, isRunning: bool) -> None:
         self.skystoneInput.setEnabled(not isRunning)
